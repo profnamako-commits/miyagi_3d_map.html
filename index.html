@@ -358,6 +358,128 @@
     </script>
 </body>
 </html>
+}</b><br><span style="font-size:11px;">ドラッグで軌道変更可能</span>`))
+                    .addTo(map);
+
+                // ドラッグ中に軌道をリアルタイム再描画
+                marker.on('drag', () => {
+                    const lngLat = marker.getLngLat();
+                    nodes[index].coords = [lngLat.lng, lngLat.lat];
+                    map.getSource('route-source').setData(getRouteGeoJSON());
+                });
+
+                // ピンをクリックしたらその地点に3Dズームイン
+                el.addEventListener('click', () => {
+                    focusNode(index);
+                });
+
+                markers.push(marker);
+            });
+        });
+
+        function getRouteGeoJSON() {
+            return {
+                type: 'Feature',
+                geometry: {
+                    type: 'LineString',
+                    coordinates: nodes.map(n => n.coords)
+                }
+            };
+        }
+
+        // 各地点へ3Dズームイン（拡大）
+        function focusNode(index) {
+            const target = nodes[index];
+            map.flyTo({
+                center: target.coords,
+                zoom: 13.5,
+                pitch: 65,
+                bearing: 20,
+                duration: 2000,
+                essential: true
+            });
+            markers[index].togglePopup();
+        }
+
+        // 四角形（エリア）を自由に追加するモード
+        let isDrawing = false;
+        let tempPoints = [];
+
+        function toggleDrawMode() {
+            isDrawing = !isDrawing;
+            tempPoints = [];
+            const btn = document.getElementById('draw-zone-btn');
+            const guide = document.getElementById('status-guide');
+
+            if (isDrawing) {
+                btn.classList.add('drawing');
+                btn.innerText = '📍 地図の4隅をタップ中 (0/4)';
+                guide.innerHTML = '<b style="color:#10b981;">【色塗りモード中】</b>色をつけたい場所の4つの角を順番にタップしてください。';
+            } else {
+                btn.classList.remove('drawing');
+                btn.innerText = '🟥 犯行・死角エリアを色塗り追加';
+                guide.innerHTML = '・丸ピンをドラッグすると軌道を自由に動かせます<br>・ピンをタップするとその地点を3D拡大します';
+            }
+        }
+
+        map.on('click', (e) => {
+            if (!isDrawing) return;
+            tempPoints.push([e.lngLat.lng, e.lngLat.lat]);
+            const btn = document.getElementById('draw-zone-btn');
+            btn.innerText = `📍 地図の4隅をタップ中 (${tempPoints.length}/4)`;
+
+            if (tempPoints.length === 4) {
+                // 4点を閉じて四角形ポリゴンを作成
+                const polyCoords = [...tempPoints, tempPoints[0]];
+                coloredSquares.push({
+                    type: 'Feature',
+                    geometry: { type: 'Polygon', coordinates: [polyCoords] }
+                });
+                map.getSource('danger-zones').setData({
+                    type: 'FeatureCollection',
+                    features: coloredSquares
+                });
+                toggleDrawMode(); // モード終了
+            }
+        });
+
+        // レイヤー切替
+        function switchLayer(type) {
+            const isSat = type === 'satellite';
+            map.setPaintProperty('satellite-layer', 'raster-opacity', isSat ? 1 : 0);
+            map.setPaintProperty('standard-layer', 'raster-opacity', isSat ? 0 : 1);
+            document.getElementById('btn-sat').classList.toggle('active', isSat);
+            document.getElementById('btn-std').classList.toggle('active', !isSat);
+        }
+
+        // 全体リセット
+        function resetViewport() {
+            map.flyTo({ center: [140.2, 36.8], zoom: 6.5, pitch: 50, bearing: 0, duration: 1800 });
+        }
+
+        // 4拠点を順番に辿る飛行アニメーション
+        function startFlyAnimation() {
+            let step = 0;
+            function flyNext() {
+                if (step >= nodes.length) return;
+                map.flyTo({
+                    center: nodes[step].coords,
+                    zoom: step === 3 ? 13.2 : 10.5,
+                    pitch: 62,
+                    bearing: step * 15 - 15,
+                    duration: 3200,
+                    essential: true
+                });
+                step++;
+                if (step < nodes.length) {
+                    setTimeout(flyNext, 3400);
+                }
+            }
+            flyNext();
+        }
+    </script>
+</body>
+</html>
 json',
                 data: {
                     type: 'FeatureCollection',
